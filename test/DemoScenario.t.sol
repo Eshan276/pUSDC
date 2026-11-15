@@ -7,10 +7,11 @@ import {IERC20Metadata} from "@openzeppelin/contracts/token/ERC20/extensions/IER
 import {ProtectedERC20} from "../src/ProtectedERC20.sol";
 import {ProtectedWrapper} from "../src/ProtectedWrapper.sol";
 import {IUniswapV2Factory, IUniswapV2Router02} from "./interfaces/IUniswapV2.sol";
+import {ProtectHelper} from "./helpers/ProtectHelper.sol";
 
 /// @notice The whole demo story on a mainnet fork, with real USDC and the real, unmodified Uniswap V2.
 ///         Run with: MAINNET_RPC_URL=<rpc> forge test --match-contract DemoScenario -vv
-contract DemoScenarioTest is Test {
+contract DemoScenarioTest is ProtectHelper {
     IERC20 constant USDC = IERC20(0xA0b86991c6218b36c1d19D4a2e9Eb0cE3606eB48);
     IUniswapV2Router02 constant ROUTER = IUniswapV2Router02(0x7a250d5630B4cF539739dF2C5dAcb4c659F2488D);
     IUniswapV2Factory constant FACTORY = IUniswapV2Factory(0x5C69bEe701ef814a2B6a3EDD4B1652CB9cc5aA6f);
@@ -82,8 +83,7 @@ contract DemoScenarioTest is Test {
         console2.log("b. unprotected: swapped 20,000 pUSDC -> USDC:", out);
 
         // ── c. Turn the flag on (instant). Small swaps still work, large ones revert ──
-        vm.prank(alice);
-        pusdc.protect(backup, DAILY_LIMIT, HOLD, OFF_DELAY, LOCK, false);
+        _protectAs(pusdc, alice, backup, backup, DAILY_LIMIT, HOLD, OFF_DELAY, LOCK, false); // backup is also the safe
         assertTrue(pusdc.isProtected(alice));
 
         _swap(alice, address(pusdc), address(USDC), 500e6);

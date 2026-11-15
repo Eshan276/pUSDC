@@ -12,10 +12,11 @@ import {ProtectedWrapper} from "../src/ProtectedWrapper.sol";
 import {ScheduledSwap} from "../src/ScheduledSwap.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
 import {V4LiquidityHelper} from "./helpers/V4LiquidityHelper.sol";
+import {ProtectHelper} from "./helpers/ProtectHelper.sol";
 
 /// @notice Runs against the REAL Uniswap v4 PoolManager deployed on Base Sepolia (fork).
 ///         RPC: BASE_SEPOLIA_RPC_URL, defaulting to the public https://sepolia.base.org.
-contract ScheduledSwapTest is Test {
+contract ScheduledSwapTest is ProtectHelper {
     IPoolManager constant PM = IPoolManager(0x05E73354cFDd6745C338b50BcFDfA3Aa6fA03408);
     uint160 constant PRICE_1_TO_1 = 79228162514264337593543950336; // sqrt(1) * 2^96
 
@@ -62,8 +63,8 @@ contract ScheduledSwapTest is Test {
         vm.startPrank(alice);
         usdc.approve(address(pusdc), type(uint256).max);
         pusdc.deposit(100_000e6);
-        pusdc.protect(bob, 1_000e6, HOLD, 1 days, 1 days, true);
         vm.stopPrank();
+        _protectAs(pusdc, alice, bob, bob, 1_000e6, HOLD, 1 days, 1 days, true);
     }
 
     function _schedule(uint256 amount, uint128 minOut) internal returns (uint256 id) {

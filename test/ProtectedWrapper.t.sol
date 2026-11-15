@@ -5,8 +5,9 @@ import {Test} from "forge-std/Test.sol";
 import {ProtectedERC20} from "../src/ProtectedERC20.sol";
 import {ProtectedWrapper} from "../src/ProtectedWrapper.sol";
 import {MockERC20} from "./mocks/MockERC20.sol";
+import {ProtectHelper} from "./helpers/ProtectHelper.sol";
 
-contract ProtectedWrapperTest is Test {
+contract ProtectedWrapperTest is ProtectHelper {
     MockERC20 usdc;
     ProtectedWrapper pusdc;
 
@@ -33,8 +34,7 @@ contract ProtectedWrapperTest is Test {
     }
 
     function _protect() internal {
-        vm.prank(alice);
-        pusdc.protect(bob, LIMIT, HOLD, OFF, LOCK, false);
+        _protectAs(pusdc, alice, bob, bob, LIMIT, HOLD, OFF, LOCK, false); // bob is backup and safe
     }
 
     function test_Metadata() public view {
@@ -190,9 +190,15 @@ contract ProtectedWrapperTest is Test {
         vm.expectRevert(
             abi.encodeWithSelector(ProtectedERC20.InvalidParam.selector, ProtectedERC20.Param.HoldWindow, 30)
         );
-        fast.protect(bob, LIMIT, 30 seconds, 2 minutes, 1 minutes, false);
+        fast.protect(
+            ProtectedERC20.Settings(bob, bob, LIMIT, 30 seconds, 2 minutes, 1 minutes, false),
+            _none(block.timestamp),
+            _none(block.timestamp)
+        );
+        vm.stopPrank();
 
-        fast.protect(bob, LIMIT, 5 minutes, 2 minutes, 1 minutes, false);
+        _protectAs(fast, alice, bob, bob, LIMIT, 5 minutes, 2 minutes, 1 minutes, false);
+        vm.startPrank(alice);
         uint256 id = fast.queueTransfer(carol, 500e6);
         fast.requestFlagOff();
         vm.stopPrank();
@@ -206,8 +212,7 @@ contract ProtectedWrapperTest is Test {
         assertFalse(fast.isProtected(alice)); // flag-off matured after 2 minutes
 
         // The stress lock works in minutes too.
-        vm.prank(alice);
-        fast.protect(bob, LIMIT, 1 minutes, 2 minutes, 3 minutes, false);
+        _protectAs(fast, alice, bob, bob, LIMIT, 1 minutes, 2 minutes, 3 minutes, false);
         vm.prank(bob);
         fast.stress(alice);
         (uint256 locked, uint64 until) = fast.lockOf(bob);
