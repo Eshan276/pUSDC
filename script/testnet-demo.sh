@@ -84,7 +84,12 @@ run)
   swap $ALICE_KEY 20000000000 $PUSDC $USDC $ALICE
 
   say "c. Alice turns protection ON: 1,000/day limit, 2-minute hold, 5-minute off-delay, 2-minute lock"
-  send --private-key $ALICE_KEY $PUSDC 'protect(address,uint256,uint64,uint64,uint64,bool)' $BACKUP 1000000000 120 300 120 false
+  # The backup accepts first (here it is also the safe, role 3 = both) by approving the EIP-712 digest on-chain.
+  DL=$(( $(cast block latest -f timestamp --rpc-url "$RPC") + 3600 ))
+  DIGEST=$(call $PUSDC 'acceptDigest(address,address,uint8,uint256)(bytes32)' $ALICE $BACKUP 3 $DL)
+  send --private-key $BACKUP_KEY $PUSDC 'approveDigest(bytes32)' $DIGEST
+  send --private-key $ALICE_KEY $PUSDC 'protect((address,address,uint256,uint64,uint64,uint64,bool),(uint256,bytes),(uint256,bytes))' \
+    "($BACKUP,$BACKUP,1000000000,120,300,120,false)" "($DL,0x)" "($DL,0x)"
   note "isProtected(alice) = $(call $PUSDC 'isProtected(address)(bool)' $ALICE)"
   note "Small swap, 500 pUSDC:"; swap $ALICE_KEY 500000000 $PUSDC $USDC $ALICE
   note "Large swap, 10,000 pUSDC:"

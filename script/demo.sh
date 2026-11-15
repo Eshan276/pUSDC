@@ -95,7 +95,12 @@ swap $ALICE_KEY 20000000000 $PUSDC $USDC $ALICE
 show; pause
 
 say "c. Alice turns protection ON (instant): backup wallet, 1,000/day limit, 72h hold, 7d off-delay, 14d lock"
-send --private-key $ALICE_KEY $PUSDC 'protect(address,uint256,uint64,uint64,uint64,bool)' $BACKUP 1000000000 259200 604800 1209600 false
+# The backup accepts first (here it is also the safe, role 3 = both), with an on-chain approval of the EIP-712 digest.
+DL=$(( $(cast block latest -f timestamp --rpc-url "$RPC") + 3600 ))
+DIGEST=$(cast call $PUSDC 'acceptDigest(address,address,uint8,uint256)(bytes32)' $ALICE $BACKUP 3 $DL --rpc-url "$RPC")
+send --private-key $BACKUP_KEY $PUSDC 'approveDigest(bytes32)' $DIGEST
+send --private-key $ALICE_KEY $PUSDC 'protect((address,address,uint256,uint64,uint64,uint64,bool),(uint256,bytes),(uint256,bytes))' \
+  "($BACKUP,$BACKUP,1000000000,259200,604800,1209600,false)" "($DL,0x)" "($DL,0x)"
 note "isProtected(alice) = $(cast call $PUSDC 'isProtected(address)(bool)' $ALICE --rpc-url "$RPC")"
 note "Small swap of 500 pUSDC:"
 swap $ALICE_KEY 500000000 $PUSDC $USDC $ALICE; note "OK"
