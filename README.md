@@ -5,14 +5,18 @@ An opt-in **recoverable transfer** flag for ERC-20s. Built at ETHGlobal Mumbai 2
 Crypto transfers are instant and final, so a stolen key or a wrench attack drains a wallet in seconds.
 Protected Token lets each holder switch on a public, on-chain "protected" flag for their own account:
 
-- Turning protection **on is instant**. Anything that **weakens** it (turning it off, changing the backup wallet,
+- Turning protection **on is instant**. Anything that **weakens** it (turning it off, changing the safe,
   raising the daily limit, shortening the hold window) only applies after a delay the holder chose (at least 7 days on a production deployment).
+- Three roles: you, a **backup** (the trigger: can press the emergency button and cancel scheduled transfers, but never
+  receives anything) and a **safe** (a cold address that only receives). Both must **accept** before they count. You can
+  use one address for both. Replacing the backup is instant, but only with the safe's signed confirmation.
 - Outgoing transfers above a **daily limit** don't go out instantly. A big **Send from any wallet app (e.g. MetaMask)** is
   automatically **scheduled**: it shows as sent, but the recipient gets it after a hold window, during which a pre-registered
   **backup wallet** can cancel it. Contracts pulling funds (`transferFrom`: DEXs, approvals) get a clean revert instead,
   so no protocol is ever fooled into thinking tokens arrived.
-- Optional **fast lane**: the backup can approve a scheduled transfer to send it right away.
-- **`stress()`** sweeps the whole balance to the backup wallet and locks it there for a set time.
+- Optional **fast lane**: the backup can approve a scheduled transfer to send it right away, or approve a temporary
+  **limit boost** you asked for, so any dApp works normally for that window.
+- **`stress()`** sweeps the whole balance to the safe and locks it there for your own lock duration.
 - **Incoming transfers are always instant.** Unprotected accounts behave exactly like a plain ERC-20, so it works with
   unmodified Uniswap.
 - **`ProtectedWrapper`** wraps any existing ERC-20 1:1 (e.g. USDC → pUSDC).
@@ -29,11 +33,13 @@ Protected Token lets each holder switch on a public, on-chain "protected" flag f
 
 | Situation | Outcome |
 | --- | --- |
-| Key stolen **after** protection is on | The thief gets at most the daily limit. Anything bigger is scheduled publicly and can be cancelled by you or your backup. Turning protection off, loosening a setting or changing the backup all wait the off-delay, and the emergency button cancels them. |
-| Someone forces you to hand over funds (wrench attack) | The emergency button (or your backup) moves everything to the backup, where it's locked. Nobody can release it early, including you. |
+| Key stolen **after** protection is on | The thief gets at most the daily limit. Anything bigger is scheduled publicly and can be cancelled by you or your backup. Turning protection off, loosening a setting or changing the safe all wait the off-delay, and the emergency button cancels them. Changing the backup needs the safe, which the thief doesn't have. |
+| Phone stolen, and it held the only copy of your key | Your backup presses the emergency button: everything goes to your safe. The thief keeps at most one day's limit. |
+| Backup key leaked | It can only push your funds into your own safe. It can't take anything, and you replace it instantly with the safe's confirmation. |
+| Someone forces you to hand over funds (wrench attack) | The emergency button (or your backup) moves everything to the safe, where it's locked for your lock duration. Nobody can release it early, including you. |
 | Key **already** leaked **before** you turn protection on | Not protected: protection isn't retroactive, and the attacker could even front-run `protect()` with their own backup. Set up protection on a **fresh wallet before funding it**. The app warns about this, and flags a backup you never chose. |
 | Leaked key, attacker waits for you to switch protection off | Once it's off, whoever holds the key has full control. Don't switch off a possibly-compromised wallet: **move funds to a new wallet** instead (the app has a button for it), or use the fast lane so you never need to switch off. |
-| Both your main key and backup key compromised | Not protected. The backup is the root of trust. |
+| Any two of your three keys compromised | Not protected. That's the limit of any design where a key can act on its own. |
 
 **Big sends from wallet apps.** A plain `transfer()` sent directly by a normal wallet over the daily limit is scheduled (it returns
 `true`, and the standard `Transfer` event only appears when it executes). Recipients get it after the hold, so don't use big sends
@@ -116,6 +122,9 @@ would want to know. Through the mixnet, the RPC provider can't tell who asked.
   directory within 3 minutes), so we chose Nox.
 
 ## Deployments
+
+> **Note:** the live deployments and the web app still run the **first contract version** (backup wallet only, no safe,
+> acceptance or boost). The v2 contract in `src/` needs a redeploy and frontend update; see [PLAN.md](PLAN.md).
 
 | Network | Contract | Address |
 | --- | --- | --- |
